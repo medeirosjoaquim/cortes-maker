@@ -1,0 +1,10 @@
+yt-dlp>=2025.1.1
+ai-edge-litert==2.4.1
+numpy
+huggingface_hub
+# LLM (LiquidAI/LFM2.5-350M via transformers) + thumbnails
+torch>=2.7
+opencv-python-headless<5  # 5.x dropped the Haar face cascades
+transformers>=5.0
+accelerate
+pillow

@@ -1,0 +1,4 @@
+We are building a pipeline that given a video produces clippings (cortes in pt-br) for its highlights,
+
+we need a python venv with uv and requirements.txt to use ytdl or some library that can download videos and the transcription with timestamps, if the video doesnt have transcription with timestamps we abort because we need that to do the clipping,
+if we have the good transcription with timestamps we then use https://huggingface.co/desert-ant-labs/clips to select the clips and ffmpeg to cut the videos, storing to a folder with a txt file with description of clip so we can later burn in video some text or calls

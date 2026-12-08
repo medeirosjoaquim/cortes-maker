@@ -1,0 +1,25 @@
+# Python / venv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Downloads: models, fonts, videos, generated clips
+models/
+assets/fonts/
+output/
+*.mp4
+*.mkv
+*.webm
+*.part
+*.tflite
+*.safetensors
+*.bin
+
+# Local session notes
+RESUME.md
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
