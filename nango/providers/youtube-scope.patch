@@ -1,0 +1,24 @@
+--- providers.yaml.orig	2026-12-10 22:50:11.207529963 +0000
++++ providers.yaml	2026-12-10 22:50:11.235529983 +0000
+@@ -48194,10 +48194,19 @@
+ 
+ youtube:
+     display_name: YouTube
+-    nango_managed_app: true
+-    alias: google
+     categories:
+         - video
++    auth_mode: OAUTH2
++    authorization_url: https://accounts.google.com/o/oauth2/v2/auth
++    token_url: https://oauth2.googleapis.com/token
++    authorization_params:
++        response_type: code
++        access_type: offline
++        prompt: consent
++        include_granted_scopes: "true"
++        scope: https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl
++    proxy:
++        base_url: https://www.googleapis.com
+     docs: https://nango.dev/docs/api-integrations/youtube
+     setup_guide_url: https://nango.dev/docs/api-integrations/youtube/how-to-register-your-own-youtube-api-oauth-app
+ 

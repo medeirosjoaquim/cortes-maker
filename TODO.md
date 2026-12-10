@@ -55,15 +55,18 @@ Status as of 2026-12-10. `[x]` done, `[ ]` open.
 - [x] Commands `connect` (Nango connect link → saves `NANGO_CONNECTION_ID`), `status`, `upload <clip|video>` with `--dry-run`
 - [x] Resumable chunked upload straight to Google (retry, resume after a crash), custom thumbnail, `clip.srt` as a pt-BR caption track, `youtube.json` record so clips aren't uploaded twice
 - [x] Tests pass (4/4, fake upload server) and the strict typecheck is clean; dry-run works on current clips
-- [ ] **Create the YouTube channel** (and verify it by phone at youtube.com/verify, required for custom thumbnails)
-- [ ] **Nango account + YouTube integration** (dev environment; Nango's developer app for testing, or your own Google Cloud OAuth client with redirect `https://api.nango.dev/oauth/callback`)
-- [ ] `cp .env.example .env`, set `NANGO_API_KEY`, run `npm run yt -- connect` then `npm run yt -- status`
-- [ ] First real upload, private, of one clip; check the title, description, thumbnail and captions on YouTube
+- [x] **YouTube channel**: https://www.youtube.com/@CortesFatiadosBR (brand account `CortesFatiadosBR` under johnboxcodes@gmail.com; custom thumbnails still require youtube.com/verify by phone)
+- [x] **Google Cloud (project `cortesfatiados`, all free tier)**: YouTube Data API v3 enabled; Auth Platform branding "Cortes Fatiados" (External, logo, support/contact email johnboxcodes@gmail.com, homepage was removed — youtube.com can't be an authorized domain); OAuth client **`nango-local`** (Web application, redirect `http://localhost:3003/oauth/callback`), creds in `nango/google-oauth-client.json` (chmod 600)
+- [x] **Nango self-hosted** (free, no Nango Cloud account): Docker Compose in `nango/` (postgres + redis + `nangohq/nango-server:hosted-0.72.8`, server 127.0.0.1:3003, Connect UI 127.0.0.1:3009, secrets in `nango/.env`); integration `youtube` created via REST with our client id/secret; the mounted `providers/providers.yaml` was patched so the `youtube` template requests scopes `youtube.upload` + `youtube.force-ssl` (scopes are no longer an integration field in Nango 0.72)
+- [x] **Release scheduler webapp** (`youtube-uploader/server/`): Express + durable SQLite queue (`node:sqlite`, zero extra deps) at http://localhost:8088 (`npm run serve`); POST/GET/cancel/retry jobs, preview endpoint, dashboard UI; worker uploads `UPLOAD_LEAD_MINUTES` (default 120) before `publishAt` and sets YouTube `status.publishAt` so it goes public exactly on time; resumable uploads, failed jobs retried up to 3× with backoff; queue survives restarts (tested: schedule → cancel → restart → persists)
+- [ ] **Publish the Google OAuth app** (Audience → "Publish app"): blocked because Google requires homepage + privacy-policy URLs on a domain we control (Search Console-verified) — asked Joaquim for a domain or a GitHub Pages fallback. The brand account `CortesFatiadosBR` cannot be added as a test user (no email), so until the app is published the consent for the channel is blocked
+- [ ] **Connect the channel**: `npm run yt -- connect` → open the printed link in Firefox **with `&apiURL=http%3A%2F%2Flocalhost%3A3003` appended** (self-hosted Connect UI defaults its API to Nango Cloud otherwise) → choose the `CortesFatiadosBR` brand account → `npm run yt -- status`
+- [ ] First real upload, private, of one clip (via the scheduler at :8088); check the title, description (source link), thumbnail and captions on YouTube
 - [ ] Option to upload a tweet version (`clip_tweet_bottom.mp4` / `clip_tweet_top.mp4`) instead of `clip.mp4` (e.g. `--tweet-version bottom`)
 - [ ] Credit link: `?t=<seconds>` only works for YouTube sources; for X links drop it
 - [ ] Update its README: vertical X clips of 3 minutes or less **will** become Shorts (it currently says clips are never Shorts)
 - [ ] Google Cloud project audit if uploads must be public: videos uploaded through unverified API projects may be locked to private. Check this before relying on `--privacy public`
-- [ ] Refresh tokens expire after 7 days while your own Google OAuth app is in Testing mode: re-run `connect`, or publish the app (YouTube scopes need Google verification)
+- [x] Refresh token expiry: solved for real use by publishing the app (pending the URLs above); while in *Testing*, refresh tokens die after 7 days → re-run `connect`
 
 ## Housekeeping
 - [ ] **Commit and push**: everything since the initial commit is uncommitted (edge fixes, thumbnail workflow, Qwen default, `thumbs`/`tweetcard`, TUI, X support, progress script, `youtube-uploader/`, this file)

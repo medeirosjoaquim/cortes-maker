@@ -1,0 +1,48 @@
+# Local self-hosted Nango for cortes-maker (adapted from NangoHQ/nango master docker-compose.yaml)
+# Postgres and Redis are internal-only; the server is exposed on 3003 and the Connect UI on 3009.
+name: nango
+services:
+    nango-db:
+        image: postgres:16.0-alpine
+        container_name: nango-db
+        environment:
+            POSTGRES_PASSWORD: ${NANGO_DB_PASSWORD}
+            POSTGRES_USER: ${NANGO_DB_USER}
+            POSTGRES_DB: ${NANGO_DB_NAME}
+        volumes:
+            - ./nango-data:/var/lib/postgresql/data
+        networks:
+            - nango
+        restart: unless-stopped
+
+    nango-server:
+        image: nangohq/nango-server:hosted-0.72.8
+        container_name: nango-server
+        env_file:
+            - .env
+        environment:
+            - NANGO_DB_HOST=nango-db
+            - RECORDS_DATABASE_URL=postgresql://${NANGO_DB_USER}:${NANGO_DB_PASSWORD}@nango-db:5432/${NANGO_DB_NAME}
+            - CSP_REPORT_ONLY=true
+            - NANGO_SERVER_WEBSOCKETS_PATH=/
+        volumes:
+            - ./providers/providers.yaml:/app/nango/packages/providers/providers.yaml:ro
+        restart: unless-stopped
+        ports:
+            - '127.0.0.1:3003:3003'
+            - '127.0.0.1:3009:3009'
+        depends_on:
+            - nango-db
+            - nango-redis
+        networks:
+            - nango
+
+    nango-redis:
+        image: redis:7.2.4
+        container_name: nango-redis
+        networks:
+            - nango
+        restart: unless-stopped
+
+networks:
+    nango:

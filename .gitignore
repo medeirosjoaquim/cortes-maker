@@ -9,6 +9,18 @@ __pycache__/
 node_modules/
 .env
 
+# Self-hosted Nango (nango/): secrets, OAuth client creds, local DB volume, big provider catalog backup
+nango/nango-data/
+nango/google-oauth-client.json
+nango/providers/providers.yaml.orig
+nango/providers/providers.yaml
+
+# Scheduler queue DB
+youtube-uploader/queue.db*
+
+# Firefox automation profile/session (cookies!)
+ff-automation/
+
 # Downloaded fonts
 assets/fonts/
 

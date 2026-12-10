@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cortes Fatiados — releases</title>
+<style>
+  :root { --bg:#101216; --card:#1a1e25; --line:#2a2f3a; --txt:#e6e9ef; --dim:#8b93a3; --accent:#ff4d4d; --ok:#3fb96f; --warn:#e0a83a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.45 system-ui, sans-serif; }
+  header { display:flex; align-items:center; gap:14px; padding:14px 22px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; letter-spacing:.3px; }
+  header .channel { color:var(--dim); }
+  main { max-width:980px; margin:0 auto; padding:22px; display:grid; gap:18px; }
+  section.card { overflow-x:auto; }
+  section.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--dim); margin:0 0 12px; }
+  label { display:block; font-size:12px; color:var(--dim); margin:10px 0 4px; }
+  input, select, textarea { width:100%; background:#0d1013; color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:8px 10px; font:inherit; }
+  textarea { min-height:90px; resize:vertical; }
+  .row { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; }
+  button { background:var(--accent); border:none; color:#fff; border-radius:6px; padding:9px 16px; font:inherit; cursor:pointer; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--dim); padding:4px 10px; font-size:12px; }
+  button:disabled { opacity:.45; cursor:default; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:11px; text-transform:uppercase; color:var(--dim); padding:6px 8px; border-bottom:1px solid var(--line); }
+  td { padding:8px; border-bottom:1px solid #20242d; vertical-align:top; }
+  .badge { display:inline-block; padding:2px 9px; border-radius:99px; font-size:11px; font-weight:600; }
+  .scheduled { background:#173047; color:#7db8ea; }
+  .uploading { background:#3d3416; color:#e9c56a; }
+  .uploaded  { background:#16341f; color:#6fd697; }
+  .failed    { background:#3d1a1a; color:#ef8a8a; }
+  .cancelled { background:#262a31; color:#9aa2b1; }
+  .muted { color:var(--dim); font-size:12px; }
+  .err { color:#ef8a8a; font-size:12px; white-space:pre-wrap; }
+  .clip { max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  table { min-width:760px; }
+  a { color:#7db8ea; }
+  #msg { font-size:12px; min-height:18px; margin-top:8px; }
+  .ok { color:var(--ok); } .bad { color:#ef8a8a; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📺 Cortes Fatiados — release scheduler</h1>
+  <span class="channel" id="channel">…</span>
+</header>
+<main>
+  <section class="card">
+    <h2>Agendar corte</h2>
+    <label>Caminho do clip (pasta com clip.mp4)</label>
+    <input id="clip" placeholder="output/nome-do-video/clip_01" spellcheck="false">
+    <div id="preview" class="muted" style="margin-top:6px"></div>
+    <div class="row">
+      <div>
+        <label>Quando vai ao ar</label>
+        <input id="publishAt" type="datetime-local">
+      </div>
+      <div>
+        <label>Privacidade (sem data)</label>
+        <select id="privacy">
+          <option value="private">private</option>
+          <option value="unlisted">unlisted</option>
+          <option value="public">public</option>
+        </select>
+      </div>
+      <div>
+        <label>Tags extras (vírgula)</label>
+        <input id="tags" placeholder="jones manoel,política">
+      </div>
+    </div>
+    <div style="margin-top:14px; display:flex; gap:10px; align-items:center">
+      <button id="submit">Agendar</button>
+      <span id="msg"></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Fila</h2>
+    <table>
+      <thead><tr><th>#</th><th>Clip</th><th>Status</th><th>Vai ao ar</th><th>Upload</th><th>Vídeo</th><th></th></tr></thead>
+      <tbody id="jobs"></tbody>
+    </table>
+  </section>
+</main>
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const fmt = (iso) => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+
+async function status() {
+  try {
+    const s = await (await fetch('/api/status')).json();
+    const ch = s.channel ? `${s.channel.title} (${s.channel.customUrl ?? s.channel.id})` : 'canal não conectado';
+    const warn = s.connectionError ? `⚠ ${s.connectionError}` : '';
+    const q = s.queue ? Object.entries(s.queue).map(([k, v]) => `${k}:${v}`).join(' · ') : 'vazia';
+    $('#channel').textContent = `${ch} · fila ${q} ${warn}`;
+  } catch { $('#channel').textContent = 'offline'; }
+}
+
+async function jobs() {
+  const rows = await (await fetch('/api/jobs')).json();
+  const tb = $('#jobs');
+  tb.innerHTML = '';
+  for (const j of rows) {
+    const tr = document.createElement('tr');
+    const actions = ['scheduled', 'failed', 'cancelled'].includes(j.status)
+      ? `<button class="ghost" onclick="cancel(${j.id})">cancelar</button>` +
+        (['failed', 'cancelled'].includes(j.status) ? ` <button class="ghost" onclick="retry(${j.id})">tentar de novo</button>` : '')
+      : '';
+    tr.innerHTML = `
+      <td>${j.id}</td>
+      <td class="clip" title="${j.clip_dir}">${j.clip_dir.replace(/^.*output\//, '')}</td>
+      <td><span class="badge ${j.status}">${j.status}</span>${j.attempts > 1 ? ` <span class="muted">×${j.attempts}</span>` : ''}${j.error ? `<div class="err">${j.error.slice(0, 220)}</div>` : ''}</td>
+      <td>${fmt(j.publish_at)}</td>
+      <td>${fmt(j.upload_at)}</td>
+      <td>${j.video_url ? `<a href="${j.video_url}" target="_blank">${j.video_id}</a>` : '—'}</td>
+      <td>${actions}</td>`;
+    tb.appendChild(tr);
+  }
+  if (!rows.length) tb.innerHTML = '<tr><td colspan="7" class="muted">nada agendado</td></tr>';
+}
+
+$('#clip').addEventListener('input', debounce(async () => {
+  const clip = $('#clip').value.trim();
+  if (!clip) { $('#preview').textContent = ''; return; }
+  $('#preview').textContent = '…';
+  try {
+    const p = await (await fetch('/api/preview?clip=' + encodeURIComponent(clip))).json();
+    if (p.error) { $('#preview').innerHTML = `<span class="bad">${p.error}</span>`; return; }
+    $('#preview').innerHTML = `<b>${p.title}</b><br>${p.description.slice(0, 160).replace(/\\n/g, ' ⏎ ')}…<br>
+      <span class="muted">${(p.sizeBytes / 1e6).toFixed(1)} MB · thumb ${p.thumbnail ? '✓' : '✗'} · legendas ${p.captions ? '✓' : '✗'}${p.uploaded ? ` · já enviado: ${p.uploaded.videoId}` : ''}</span>`;
+  } catch (e) { $('#preview').innerHTML = `<span class="bad">${e.message}</span>`; }
+}, 400));
+
+$('#submit').addEventListener('click', async () => {
+  const msg = $('#msg');
+  msg.className = ''; msg.textContent = 'agendando…';
+  const body = { clip: $('#clip').value.trim() };
+  if ($('#publishAt').value) body.publishAt = new Date($('#publishAt').value).toISOString();
+  else body.privacy = $('#privacy').value;
+  if ($('#tags').value.trim()) body.extraTags = $('#tags').value;
+  const res = await fetch('/api/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await res.json();
+  if (!res.ok) { msg.className = 'bad'; msg.textContent = j.error; return; }
+  msg.className = 'ok';
+  msg.textContent = `✓ agendado #${j.id} — vai ao ar ${fmt(j.publish_at) || fmt(j.upload_at)}`;
+  jobs();
+});
+
+window.cancel = async (id) => { await fetch('/api/jobs/' + id, { method: 'DELETE' }); jobs(); };
+window.retry = async (id) => { await fetch('/api/jobs/' + id + '/retry', { method: 'POST' }); jobs(); };
+
+function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+status(); jobs();
+setInterval(status, 10000); setInterval(jobs, 5000);
+</script>
+</body>
+</html>
