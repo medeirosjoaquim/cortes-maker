@@ -1,0 +1,25 @@
+{
+  "name": "cortes-youtube-uploader",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Upload cortes-maker clips to YouTube, with OAuth handled by Nango",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "yt-upload": "src/cli.ts"
+  },
+  "scripts": {
+    "yt": "node --env-file-if-exists=.env src/cli.ts",
+    "test": "node --test test/",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@nangohq/node": "^0.72.8"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  }
+}

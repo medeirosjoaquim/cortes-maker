@@ -101,8 +101,19 @@ def pick_track(info: dict, lang: str | None) -> tuple[str, str, dict]:
 
 
 def fetch_track(fmt: dict) -> str:
+    """Download a subtitle track. Some sites (e.g. X/Twitter) serve subtitles as an HLS
+    playlist (.m3u8) of WebVTT segments; those segments are fetched and joined."""
+    from urllib.parse import urljoin
+
     with _ydl() as ydl:
-        return ydl.urlopen(fmt["url"]).read().decode("utf-8", "replace")
+        raw = ydl.urlopen(fmt["url"]).read().decode("utf-8", "replace")
+        if not raw.lstrip().startswith("#EXTM3U"):
+            return raw
+        segments = [l.strip() for l in raw.splitlines() if l.strip() and not l.startswith("#")]
+        parts = [ydl.urlopen(urljoin(fmt["url"], s)).read().decode("utf-8", "replace") for s in segments]
+    # Keep one WEBVTT header; drop the per-segment ones.
+    body = "\n\n".join(re.sub(r"\A﻿?WEBVTT[^\n]*\n(?:[^\n]+\n)*", "", p, count=1) for p in parts)
+    return "WEBVTT\n\n" + body
 
 
 # --------------------------------------------------------------------------
@@ -277,7 +288,15 @@ def load_transcript(info: dict, lang: str | None) -> tuple[list[Sentence], dict]
 
 def download_video(url: str, out_dir, max_height: int = 1080) -> str:
     opts = {
-        "format": f"bv*[height<={max_height}]+ba/b[height<={max_height}]/b",
+        # Best video+audio with the SHORT side <= max_height ("res" = smallest dimension in yt-dlp),
+        # so vertical videos (e.g. X, Shorts) get 1080x1920 instead of being filtered down to 480p.
+        "format": "bv*+ba/b",
+        "format_sort": [f"res:{max_height}"],
+        # HLS sources (X, some YouTube) come in fragments: retry hard, and never silently skip
+        # a missing fragment (that leaves a gap in the video).
+        "retries": 10,
+        "fragment_retries": 20,
+        "skip_unavailable_fragments": False,
         "merge_output_format": "mp4",
         "outtmpl": str(out_dir / "source.%(ext)s"),
         "quiet": False,

@@ -1,20 +1,36 @@
-# Python / venv
+# Python / venv (uv / pyenv-style local environments)
 .venv/
+.python-version
 __pycache__/
 *.py[cod]
 *.egg-info/
 
-# Downloads: models, fonts, videos, generated clips
-models/
+# Node dependencies and secrets (uploader)
+node_modules/
+.env
+
+# Downloaded fonts
 assets/fonts/
+
+# Videos and generated clips
 output/
 *.mp4
 *.mkv
 *.webm
 *.part
+
+# AI model binaries / weights (local cache in models/, HF cache elsewhere)
+models/
 *.tflite
 *.safetensors
 *.bin
+*.gguf
+*.onnx
+*.pth
+*.pt
+*.ckpt
+*.h5
+*.msgpack
 
 # Local session notes
 RESUME.md

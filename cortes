@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# cortes-maker launcher: no arguments = interactive menu; otherwise passes arguments to the CLI.
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$DIR" && exec "$DIR/.venv/bin/python" -m cortes_maker "$@"
