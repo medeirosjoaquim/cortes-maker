@@ -65,6 +65,16 @@ npm run yt -- upload ../output/<video>/clip_02 --publish-at 2026-12-20T18:00:00-
 | `--force` | | upload again even if already uploaded |
 | `--dry-run` | | print title, description, tags and files; no API calls |
 
+### Thumbnails on clips already uploaded
+
+```bash
+# a clip went up without its thumbnail (e.g. the channel wasn't phone-verified yet): no re-upload
+npm run yt -- thumbnail ../output/<video>            # every uploaded clip of that video
+npm run yt -- thumbnail ../output/<video>/clip_01    # one clip; --force replaces the current one
+```
+
+YouTube refuses custom thumbnails, by API and in YouTube Studio, until the channel is phone-verified (`403 forbidden`, "doesn't have permissions to upload and set custom video thumbnails"). Do it as the channel's primary owner, switched to the channel: **YouTube Studio → Settings → Channel → Feature eligibility → Verify phone number** (or youtube.com/verify). A phone number verifies at most 2 channels.
+
 After a successful upload, the clip folder gets `youtube.json` with the video id and URL, and later runs skip that clip. If an upload is interrupted, the session URL is kept in `.youtube-session.json`, and re-running the same command continues from where it stopped.
 
 ## Limits and notes

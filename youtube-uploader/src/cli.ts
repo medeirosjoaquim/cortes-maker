@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { buildJob, clearSession, expandTargets, readSession, writeSession, writeUploaded, type MetaOptions } from './clips.ts';
+import { buildJob, clearSession, expandTargets, readSession, readUploaded, writeSession, writeUploaded, type MetaOptions } from './clips.ts';
 import { createConnectLink, listConnections, loadConfig, tokenProvider, waitForConnection } from './nango.ts';
 import { insertCaption, myChannel, setThumbnail, uploadVideo, YouTubeError } from './youtube.ts';
 
@@ -20,6 +20,7 @@ commands:
   status                  show the Nango connection(s) and the YouTube channel uploads will go to
   upload <path...>        upload clips. A path is a clip folder (output/<video>/clip_05)
                           or a whole video folder (output/<video>) for all its clips.
+  thumbnail <path...>      set thumbnail.jpg on clips that are already uploaded (no re-upload); --force replaces it
 
 upload options:
   --privacy <p>           private (default) | unlisted | public
@@ -219,6 +220,53 @@ async function cmdUpload(argv: string[]): Promise<number> {
     return failed ? 1 : 0;
 }
 
+/** Set (or replace) the custom thumbnail of clips already on YouTube. No re-upload, 50 quota units each. */
+async function cmdThumbnail(argv: string[]): Promise<number> {
+    const { values: o, positionals } = parseArgs({
+        args: argv,
+        allowPositionals: true,
+        options: { force: { type: 'boolean', default: false } }
+    });
+    if (!positionals.length) {
+        console.error('thumbnail: give clip folders or video folders that were already uploaded');
+        return 2;
+    }
+    const base = process.env.INIT_CWD || process.cwd();
+    const dirs = await expandTargets(positionals.map((p) => path.resolve(base, p)));
+    const token = tokenProvider(loadConfig());
+    let failed = 0;
+    for (const dir of dirs) {
+        const rel = path.relative(process.cwd(), dir);
+        const rec = await readUploaded(dir);
+        const image = path.join(dir, 'thumbnail.jpg');
+        if (!rec) {
+            console.log(`skip ${rel}: not uploaded yet`);
+            continue;
+        }
+        if (!existsSync(image)) {
+            console.log(`skip ${rel}: no thumbnail.jpg`);
+            continue;
+        }
+        if (rec.thumbnail && !o.force) {
+            console.log(`skip ${rel}: thumbnail already set → ${rec.url}`);
+            continue;
+        }
+        try {
+            await setThumbnail(token, rec.videoId, image);
+            await writeUploaded(dir, { ...rec, thumbnail: true });
+            console.log(`✔ ${rel}: thumbnail set on ${rec.url}`);
+        } catch (e) {
+            failed++;
+            const err = e as YouTubeError;
+            console.error(`✖ ${rel}: ${err.message}`);
+            if (err.status === 403) {
+                console.error('   custom thumbnails need a phone-verified channel: YouTube Studio → Settings → Channel → Feature eligibility (or youtube.com/verify), then re-run this command');
+            }
+        }
+    }
+    return failed ? 1 : 0;
+}
+
 async function main(): Promise<number> {
     const [cmd, ...rest] = process.argv.slice(2);
     switch (cmd) {
@@ -230,6 +278,8 @@ async function main(): Promise<number> {
             return 0;
         case 'upload':
             return cmdUpload(rest);
+        case 'thumbnail':
+            return cmdThumbnail(rest);
         case undefined:
         case 'help':
         case '--help':
