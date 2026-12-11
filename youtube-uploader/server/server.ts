@@ -24,6 +24,9 @@ const PORT = Number(process.env.PORT ?? 8088);
 const LEAD_MIN = Number(process.env.UPLOAD_LEAD_MINUTES ?? 120);
 const MAX_ATTEMPTS = Number(process.env.MAX_ATTEMPTS ?? 3);
 
+// A long-lived queue must survive a stray error in one request; log it instead of exiting.
+process.on('unhandledRejection', (e) => console.error('[server] unhandled rejection:', e));
+
 const db = new DatabaseSync(DB_FILE);
 db.exec(`
   PRAGMA journal_mode = WAL;
@@ -120,18 +123,27 @@ async function scheduleJob(body: ScheduleBody, res: express.Response) {
         return fail(res, 400, `clip not uploadable: ${e.message ?? e}`);
     }
 
-    const dup = db.prepare(`SELECT id, status FROM jobs WHERE clip_dir = ? AND status IN ('scheduled','uploading')`).get(clipDir) as any;
-    if (dup) return fail(res, 409, `clip already scheduled (job ${dup.id}, ${dup.status})`);
+    const active = db.prepare(`SELECT id, status FROM jobs WHERE clip_dir = ?`).get(clipDir) as any | undefined;
+    if (active && (active.status === 'scheduled' || active.status === 'uploading')) {
+        return fail(res, 409, `clip already scheduled (job ${active.id}, ${active.status})`);
+    }
+    if (active && active.status === 'uploaded') {
+        return fail(res, 409, `clip already uploaded (job ${active.id}); set FORCE_REUPLOAD to replace it`);
+    }
 
     const t = now();
-    const ins = db
-        .prepare(
-            `INSERT INTO jobs (clip_dir, privacy, publish_at, upload_at, lang, category_id, extra_tags, status, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?)`
-        )
-        .run(clipDir, privacy, publishAt ?? null, uploadAt, body.lang ?? 'pt-BR', body.category ?? '25', JSON.stringify(extraTags), t, t);
-    const job = getJob(Number(ins.lastInsertRowid));
-    res.status(201).json(job);
+    // clip_dir is UNIQUE: a cancelled/failed job for the same clip is revived instead of duplicated.
+    db.prepare(
+        `INSERT INTO jobs (clip_dir, privacy, publish_at, upload_at, lang, category_id, extra_tags, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?)
+         ON CONFLICT(clip_dir) DO UPDATE SET
+           privacy=excluded.privacy, publish_at=excluded.publish_at, upload_at=excluded.upload_at,
+           lang=excluded.lang, category_id=excluded.category_id, extra_tags=excluded.extra_tags,
+           status='scheduled', attempts=0, error=NULL, video_id=NULL, video_url=NULL, uploaded_at=NULL,
+           updated_at=excluded.updated_at`
+    ).run(clipDir, privacy, publishAt ?? null, uploadAt, body.lang ?? 'pt-BR', body.category ?? '25', JSON.stringify(extraTags), t, t);
+    const job = db.prepare(`SELECT * FROM jobs WHERE clip_dir = ?`).get(clipDir) as any;
+    res.status(active ? 200 : 201).json(job);
 }
 
 // ------------------------------------------------------------------- worker
@@ -184,7 +196,8 @@ async function runJob(job: any): Promise<void> {
             await setThumbnail(token, videoId, built.thumbnail);
             thumbOk = true;
         } catch (e) {
-            console.error(`[worker] thumbnail failed for ${videoId}:`, e instanceof YouTubeError ? `${e.status} ${e.body.slice(0, 200)}` : e);
+            // 403: custom thumbnails need a phone-verified channel (youtube.com/verify); Shorts never take them.
+            console.error(`[worker] thumbnail not set for ${videoId}:`, e instanceof YouTubeError ? `${e.status} ${e.body.slice(0, 200)}` : e);
         }
     }
     if (built.captions && videoId) {
@@ -275,7 +288,7 @@ app.get('/api/jobs', (req, res) => {
 });
 
 app.post('/api/jobs', (req, res) => {
-    void scheduleJob(req.body as ScheduleBody, res);
+    scheduleJob(req.body as ScheduleBody, res).catch((e) => fail(res, 500, String(e.message ?? e)));
 });
 
 app.get('/api/preview', async (req, res) => {

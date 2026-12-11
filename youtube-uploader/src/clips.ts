@@ -71,15 +71,37 @@ function fitTags(tags: string[]): string[] {
     return out;
 }
 
-function sourceTimestampUrl(url: string, start: number): string {
-    if (!url) return '';
+function sourceKind(url: string): 'youtube' | 'x' | 'other' {
+    let host = '';
     try {
-        const u = new URL(url);
-        u.searchParams.set('t', `${Math.floor(start)}s`);
-        return u.toString();
+        host = new URL(url).hostname.replace(/^www\./, '');
     } catch {
-        return url;
+        /* not a URL */
     }
+    if (/(^|\.)youtube\.com$/.test(host) || host === 'youtu.be') return 'youtube';
+    if (/(^|\.)x\.com$/.test(host) || /(^|\.)twitter\.com$/.test(host)) return 'x';
+    return 'other';
+}
+
+/** Credit lines for the original source. Only YouTube links take a `?t=<seconds>` timestamp; X posts don't. */
+function sourceCredit(url: string, title: string, start: number): string[] {
+    const head = title ? `🎬 Trecho de: ${title}` : '';
+    if (!url) return [head];
+    if (sourceKind(url) === 'youtube') {
+        let linked = url;
+        try {
+            const u = new URL(url);
+            u.searchParams.set('t', `${Math.floor(start)}s`);
+            linked = u.toString();
+        } catch {
+            /* keep the raw url */
+        }
+        return [head, `▶️ Vídeo completo (a partir de ${hms(start)}): ${linked}`];
+    }
+    if (sourceKind(url) === 'x') {
+        return [head, `▶️ Publicação original no X: ${url}`];
+    }
+    return [head, `▶️ Fonte: ${url}`];
 }
 
 export async function loadVideoFolder(videoDir: string): Promise<{ source: any; clips: any[] }> {
@@ -106,15 +128,14 @@ export async function buildJob(clipDir: string, opts: MetaOptions): Promise<Clip
     const headline: string = clip.thumbnail?.text || clip.hook || `Corte ${clip.clip}`;
     const title = cleanTitle(opts.titleSuffix ? `${headline} ${opts.titleSuffix}` : headline);
     const srcTitle: string = source?.title ?? '';
-    const srcUrl = sourceTimestampUrl(source?.url ?? '', clip.start);
+    const srcUrl: string = source?.url ?? '';
     const transcript: string = (clip.text ?? '').trim();
 
     const description = cleanDescription(
         [
             transcript.length > 1500 ? transcript.slice(0, 1500).trimEnd() + '…' : transcript,
             '',
-            srcTitle ? `🎬 Trecho de: ${srcTitle}` : '',
-            srcUrl ? `▶️ Vídeo completo (a partir de ${hms(clip.start)}): ${srcUrl}` : '',
+            ...sourceCredit(srcUrl, srcTitle, clip.start),
             '',
             '#cortes'
         ]

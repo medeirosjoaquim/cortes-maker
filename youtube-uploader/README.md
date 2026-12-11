@@ -69,12 +69,11 @@ After a successful upload, the clip folder gets `youtube.json` with the video id
 
 ## Limits and notes
 
-- **Quota** (per Google Cloud project, per day, reset at midnight Pacific Time):
-  - 100 video uploads;
-  - out of 10,000 units for everything else: thumbnail = 50, captions = 400, so about 20 caption uploads a day.
+- **Quota** (per Google Cloud project, per day, reset at midnight Pacific Time): 10,000 units in total, and a video upload costs 1,600 of them; thumbnail = 50, captions = 400. That is about **4 clips a day** with thumbnail and captions (6 without captions). More needs YouTube's API audit form.
+- **Public uploads need an API audit.** Videos uploaded through a project that hasn't passed YouTube's API audit are locked to private. Private and unlisted uploads work right away; before relying on `--privacy public` or on scheduled public releases, submit the [API Services audit form](https://support.google.com/youtube/contact/yt_api_service) (free, takes a few days).
 - **Privacy defaults to private** so you can review before publishing. Headlines are machine-written clickbait about real people: check them first.
 - **Refresh tokens expire after 7 days** while your own Google OAuth app is in *Testing* mode, so you'd have to run `connect` again. Publishing the app removes that, but YouTube scopes are "sensitive" and need Google verification.
-- **Not Shorts.** The clips are 16:9 and 40–90 s, so they upload as regular videos. YouTube treats only vertical videos as Shorts, and there's no API flag for it.
+- **Shorts.** The 16:9 clips (40–90 s) upload as regular videos with the custom thumbnail. Vertical X clips (1080×1920, up to 3 minutes) are treated by YouTube as Shorts: there is no API flag for it, and they don't take custom thumbnails.
 - **Self-hosted Nango:** set `NANGO_HOST`.
 
 ## Development
