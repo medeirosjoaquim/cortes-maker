@@ -69,8 +69,8 @@ After a successful upload, the clip folder gets `youtube.json` with the video id
 
 ## Limits and notes
 
-- **Quota** (per Google Cloud project, per day, reset at midnight Pacific Time): 10,000 units in total, and a video upload costs 1,600 of them; thumbnail = 50, captions = 400. That is about **4 clips a day** with thumbnail and captions (6 without captions). More needs YouTube's API audit form.
-- **Public uploads need an API audit.** Videos uploaded through a project that hasn't passed YouTube's API audit are locked to private. Private and unlisted uploads work right away; before relying on `--privacy public` or on scheduled public releases, submit the [API Services audit form](https://support.google.com/youtube/contact/yt_api_service) (free, takes a few days).
+- **Quota** (per Google Cloud project, per day, reset at midnight Pacific Time): uploads have their **own bucket of 100 per day**; everything else shares 10,000 units — thumbnail = 50, captions = 400 — so about **22 clips a day** with both. More than that needs the audit form.
+- **Public uploads work without an audit.** Google removed the private lock on uploads from un-audited projects in November 2026 (checked on this project: a test video accepted `unlisted`). The [Audit and Quota Extension Form](https://support.google.com/youtube/contact/yt_api_form) is only for going beyond the default quota. Note that an upload with no `privacyStatus` now defaults to **public**; this tool always sets it.
 - **Privacy defaults to private** so you can review before publishing. Headlines are machine-written clickbait about real people: check them first.
 - **Refresh tokens expire after 7 days** while your own Google OAuth app is in *Testing* mode, so you'd have to run `connect` again. Publishing the app removes that, but YouTube scopes are "sensitive" and need Google verification.
 - **Shorts.** The 16:9 clips (40–90 s) upload as regular videos with the custom thumbnail. Vertical X clips (1080×1920, up to 3 minutes) are treated by YouTube as Shorts: there is no API flag for it, and they don't take custom thumbnails.

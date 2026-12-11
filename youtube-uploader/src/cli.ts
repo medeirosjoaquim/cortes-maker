@@ -32,8 +32,8 @@ upload options:
   --force                 upload again even if youtube.json says it was uploaded
   --dry-run               print what would be uploaded; no Nango/YouTube calls
 
-quota: 10,000 units per day by default and an upload costs 1,600; thumbnail = 50,
-captions = 400, so about 4 clips a day with both.`;
+quota: uploads have their own bucket (100/day); thumbnail = 50 and captions = 400 come
+out of 10,000 units, so about 22 clips a day with both.`;
 
 function fmtBytes(n: number): string {
     return n > 1e9 ? `${(n / 1e9).toFixed(2)} GB` : `${(n / 1e6).toFixed(1)} MB`;
