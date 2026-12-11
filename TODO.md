@@ -2,6 +2,14 @@
 
 Status as of 2026-12-11. `[x]` done, `[ ]` open.
 
+## Next up
+
+- [ ] **Phone-verify the channel** (Joaquim, ~2 min), then run `npm run yt -- thumbnail ../output` to put the designed thumbnails on the clips already live
+- [ ] **Schedule the first public release** in the dashboard (http://localhost:8088) and check that it goes public on time
+- [ ] **Reconnect before the token expires** (≈ 2026-12-18): `youtube-uploader/connect-link.sh`
+- [ ] Keep the scheduler running across reboots (systemd user service)
+- [ ] Housekeeping: `RESUME.md` and the leftover downloads (see the bottom)
+
 ## Pipeline (Python, `cortes_maker/`)
 
 ### Core
@@ -28,7 +36,7 @@ Status as of 2026-12-11. `[x]` done, `[ ]` open.
 - [x] Layout: landscape 1280×720; vertical sources 1080×1920 with a face-centered crop, the headline on a band below the face that also hides captions burned into the source, and clear of the Shorts UI
 - [x] `thumbs --clip <dir>` / `thumbs --all [video]` to redo thumbnails without re-cutting
 - [ ] **Regenerate the two YouTube videos' thumbnails with Qwen** (they still have the Gemma ones): `./cortes thumbs --all output/D1E_0IahSOA-* output/cDblgZ2uYKg-*`
-- [ ] Review the clickbait headlines about real people before publishing (code blocks invented names/numbers but not exaggerated framing like "eles mentiram…")
+- [ ] Review the clickbait headlines about real people before publishing (code blocks invented names/numbers but not exaggerated framing like "eles mentiram…"). One is already public: "O PT não toca no sistema" (`output/o-pt-fara…/clip_01`), published by Joaquim on 2026-12-11
 
 ### Sources
 - [x] YouTube
@@ -41,39 +49,46 @@ Status as of 2026-12-11. `[x]` done, `[ ]` open.
 ### Interface
 - [x] `./cortes` launcher; no arguments = TUI (questionary): full cycle, thumbnails for a video / for clip(s), tweet on top, browse clips
 - [x] `scripts/hf-download-progress.sh`: live progress of a Hugging Face model download
+- [x] `scripts/html-grep.py`: print the parts of a saved HTML page around given keywords (used to read Google's docs)
 - [ ] Run a real full cycle and a thumbnail regeneration through the TUI (only navigation and cancel paths were tested)
-- [ ] TUI: an "upload to YouTube" item once the uploader is connected
 
 ### Robustness
 - [x] Fail fast when a 4-bit model has no CUDA GPU (instead of hours on CPU)
 - [x] `clip.txt` thumbnail block replaced cleanly on re-runs
 - [ ] After kernel updates, the NVIDIA module for the new kernel must be installed (`linux-modules-nvidia-595-open-$(uname -r)`), or the GPU disappears. Consider a `nvidia-smi` check in the TUI header
 
-## YouTube uploader (Node.js + Nango, `youtube-uploader/`)
+## YouTube uploader (Node.js + Nango, `youtube-uploader/`): connected, first clips live
 
-- [x] Scaffold: TypeScript run directly by Node ≥ 22.18; only runtime dependency `@nangohq/node`
-- [x] Commands `connect` (Nango connect link → saves `NANGO_CONNECTION_ID`), `status`, `upload <clip|video>` with `--dry-run`
-- [x] Resumable chunked upload straight to Google (retry, resume after a crash), custom thumbnail, `clip.srt` as a pt-BR caption track, `youtube.json` record so clips aren't uploaded twice
-- [x] Tests pass (4/4, fake upload server) and the strict typecheck is clean; dry-run works on current clips
-- [x] **YouTube channel**: https://www.youtube.com/@CortesFatiadosBR (brand account `CortesFatiadosBR` under johnboxcodes@gmail.com; custom thumbnails still require youtube.com/verify by phone)
-- [x] **Google Cloud (project `cortesfatiados`, all free tier)**: YouTube Data API v3 enabled; Auth Platform branding "Cortes Fatiados" (External, logo, support/contact email johnboxcodes@gmail.com, homepage was removed — youtube.com can't be an authorized domain); OAuth client **`nango-local`** (Web application, redirect `http://localhost:3003/oauth/callback`), creds in `nango/google-oauth-client.json` (chmod 600)
-- [x] **Nango self-hosted** (free, no Nango Cloud account): Docker Compose in `nango/` (postgres + redis + `nangohq/nango-server:hosted-0.72.8`, server 127.0.0.1:3003, Connect UI 127.0.0.1:3009, secrets in `nango/.env`); integration `youtube` created via REST with our client id/secret; the mounted `providers/providers.yaml` was patched so the `youtube` template requests scopes `youtube.upload` + `youtube.force-ssl` (scopes are no longer an integration field in Nango 0.72)
-- [x] **Release scheduler webapp** (`youtube-uploader/server/`): Express + durable SQLite queue (`node:sqlite`, zero extra deps) at http://localhost:8088 (`npm run serve`); POST/GET/cancel/retry jobs, preview endpoint, dashboard UI; worker uploads `UPLOAD_LEAD_MINUTES` (default 120) before `publishAt` and sets YouTube `status.publishAt` so it goes public exactly on time; resumable uploads, failed jobs retried up to 3× with backoff; queue survives restarts (tested: schedule → cancel → restart → persists)
-- [x] **Publishing the app is NOT needed for Testing mode.** The consent failures were only because the tester list was empty: the first "Add users" never saved (the email must be committed as a chip — Enter — before Save; verified afterwards with "1 user (1 test)"). With johnboxcodes@gmail.com as tester, the brand account `CortesFatiadosBR` consents fine. Remaining caveat: refresh tokens expire after **7 days** in Testing → run `youtube-uploader/connect-link.sh` (opens the link in Firefox) and click through once a week; publishing the app (needs homepage + privacy policy URLs on an owned domain) would remove that
-- [x] **Channel connected** (2026-12-11): Nango connection `802f7311-…` → channel "CortesFatiadosBR" (@cortesfatiadosbr, id `UC6VjlcHHH395HoutKYXQSsA`, was empty). Self-hosted Connect UI quirk: its link needs `&apiURL=http%3A%2F%2Flocalhost%3A3003` appended (it defaults to Nango Cloud) — `connect-link.sh` does it
-- [x] **First real uploads (private)**: `o-pt-fara…/clip_01` → https://www.youtube.com/watch?v=I36O2T6a2Q0 and the vertical X clip `2131091826748665856-…/clip_03` → https://www.youtube.com/watch?v=brXTk-V5snc; both `processed`, pt-BR caption track serving, description = transcript + "🎬 Trecho de: <source>" + link to the original (YouTube sources with `&t=<s>`, X posts with a clean link — fixed, the `?t=` used to be appended to X links too)
-- [ ] **Verify the channel by phone** for custom thumbnails: youtube.com/verify while switched to the CortesFatiadosBR channel. Until then `thumbnails.set` returns 403 "doesn't have permissions to upload and set custom video thumbnails" (both test videos have auto thumbnails). Afterwards set thumbnails on the two test videos with `npm run yt -- upload <clip> --force`… or a `thumbnail`-only command (to add); vertical clips become Shorts, which don't take custom thumbnails
-- [x] **Public releases do NOT need an audit.** Google removed the private lock on uploads from un-audited projects (the `videos.insert` reference and the quota/audit guide say so); verified on this project by switching a test video to `unlisted` and back. The form is the **Audit and Quota Extension Form**: https://support.google.com/youtube/contact/yt_api_form (the `…/yt_api_service` URL noted before is a 404). It is only for quota beyond the default and asks for an https privacy-policy URL plus a complete upload script or an end-to-end screencast. Caution: an upload with no `status.privacyStatus` now defaults to public — `buildJob` always sets it
-- [ ] **Quota** (verified in Google's docs; had it wrong until 2026-12-11): `videos.insert` has its own bucket of **100 uploads/day** per project; thumbnail (50) and captions (400) come out of 10,000 units/day for everything else → about 22 clips a day with both. Keep the scheduler under that; more needs the audit form
-- [ ] Option to upload a tweet version (`clip_tweet_bottom.mp4` / `clip_tweet_top.mp4`) instead of `clip.mp4` (e.g. `--tweet-version bottom`)
-- [ ] Credit link: done for YouTube (`?t=<seconds>`) and X (plain link) sources
-- [x] Update its README: vertical X clips of 3 minutes or less **will** become Shorts (no custom thumbnails)
-- [ ] Google Cloud project audit: covered by the "YouTube API audit" item above
-- [x] Refresh token expiry: stays at 7 days while the app is in *Testing* (weekly `connect-link.sh`); publishing the app removes it
+### Open
+- [ ] **Phone-verify the channel.** Only Joaquim can, as the channel's primary owner switched to CortesFatiadosBR: YouTube Studio → Settings → Channel → Feature eligibility → Verify phone number (or youtube.com/verify; one phone number verifies at most 2 channels). Until then YouTube refuses custom thumbnails by API **and** in Studio (`403 forbidden`, domain `youtube.thumbnail`), so `I36O2T6a2Q0` is live with an auto-picked frame. Evidence it's the channel and not the code: `channels.list` returns `longUploadsStatus: "eligible"`, which Google defines as "can unlock after the owner verifies their account", and custom thumbnails sit in that tier. Afterwards: `npm run yt -- thumbnail ../output` sets `thumbnail.jpg` on already-uploaded clips without re-uploading (so far only its refusal path has been exercised)
+- [ ] **The first scheduled public release is untested.** Done so far: private upload, `unlisted` through the API, public through Studio. Not yet seen: YouTube flipping a video from private to public at `status.publishAt`
+- [ ] **Weekly reconnect, with nothing to remind us.** The Google token comes from an app in Testing mode, so it expires after 7 days (connected 2026-12-11 → expect uploads to fail from ≈ 2026-12-18). Fix: `youtube-uploader/connect-link.sh`, then click through in Firefox. To do: a visible warning in the dashboard once the connection stops working. Permanent fix: publish the app (needs homepage and privacy policy URLs on an owned domain)
+- [ ] **The scheduler only runs while `npm run serve` is open** in a terminal (the Nango containers do come back after a reboot). Make it a systemd user service
+- [ ] **Vertical (X) clips become Shorts**: no custom thumbnail, and the cover is a video frame. Decide whether to burn a cover frame in, and whether to publish the tweet-card versions instead (`clip_tweet_bottom.mp4` / `clip_tweet_top.mp4`; an option like `--tweet-version bottom`)
+- [ ] **Records drift when videos are edited in Studio**: `I36O2T6a2Q0` is public, but its `youtube.json` and its job row still say private. Optional: a `status` sync
+- [ ] Small: the scheduler uploads the caption track unnamed (`""`), the CLI names it "Português". Align
+- [ ] TUI: an "upload to YouTube" item (the uploader is connected now) and/or a shortcut to the dashboard
+
+### Done, and worth remembering
+- [x] **Channel**: https://www.youtube.com/@CortesFatiadosBR (brand account `CortesFatiadosBR`, primary owner johnboxcodes@gmail.com; id `UC6VjlcHHH395HoutKYXQSsA`), connected through Nango on 2026-12-11 (connection `802f7311-…`)
+- [x] **Google Cloud, project `cortesfatiados` (free tier)**: YouTube Data API v3 enabled; Auth Platform branding "Cortes Fatiados" (External, logo, support and contact email; no homepage, since youtube.com can't be an authorized domain); OAuth client `nango-local` (Web application, redirect `http://localhost:3003/oauth/callback`), credentials in `nango/google-oauth-client.json` (chmod 600); johnboxcodes@gmail.com is the tester
+- [x] **Nango self-hosted** (free, no Nango Cloud account): Docker Compose in `nango/` (Postgres, Redis and `nangohq/nango-server:hosted-0.72.8`; API and dashboard on 127.0.0.1:3003, Connect UI on 127.0.0.1:3009; secrets in `nango/.env`; see `nango/README.md`). The integration `youtube` uses our client id and secret; the mounted `providers/providers.yaml` is patched so the `youtube` template asks for `youtube.upload` + `youtube.force-ssl` (`providers/youtube-scope.patch`)
+- [x] **CLI** (`src/`, `npm run yt -- …`): `connect`, `status`, `upload <clip|video>` (`--dry-run`, `--privacy`, `--publish-at`, …) and `thumbnail <clip|video>` (added 2026-12-11: set `thumbnail.jpg` on clips already uploaded, `--force` replaces it). Resumable chunked upload straight to Google, a caption track from `clip.srt`, and a `youtube.json` per clip so nothing is uploaded twice. Tests 4/4, strict typecheck clean
+- [x] **Release scheduler** (`server/`, `npm run serve` → http://localhost:8088): Express with a durable SQLite queue (`node:sqlite`, no extra dependencies). The dashboard previews and schedules a clip; the worker uploads `UPLOAD_LEAD_MINUTES` (default 120) before the release time with YouTube's `status.publishAt` set; interrupted uploads resume; failed jobs are retried 3× with backoff; the queue survives restarts. Fixed on 2026-12-11: re-scheduling a cancelled clip no longer hits the `UNIQUE(clip_dir)` constraint, and an error in one request no longer crashes the process
+- [x] **Testing mode is enough; publishing the app is not needed.** The early consent failures came from an empty tester list (the "Add users" dialog needs Enter before Save). The brand account consents fine once its owner is a tester
+- [x] **First uploads (2026-12-11, through the scheduler)**: `o-pt…/clip_01` → https://www.youtube.com/watch?v=I36O2T6a2Q0 (made public by Joaquim in Studio) and the vertical X clip `2131091826748665856-…/clip_03` → https://www.youtube.com/watch?v=brXTk-V5snc (private, a Short). Both `processed`; captions accepted; the description is the transcript, then "🎬 Trecho de: <source>", then a link to the original: timestamped for YouTube (`&t=<s>`), plain for X posts
+- [x] **Public uploads need no audit.** Google dropped the private lock on uploads from un-audited projects (its `videos.insert` reference and quota guide say so). The **Audit and Quota Extension Form** (https://support.google.com/youtube/contact/yt_api_form; the `…/yt_api_service` URL is a 404) is only for quota beyond the default; it asks for an https privacy policy URL and a complete upload script or an end-to-end screencast. Caution: an upload with no `status.privacyStatus` now defaults to public; `buildJob` always sets it
+- [x] **Quota, per project and day** (checked in Google's docs; had it wrong until 2026-12-11): uploads have their own bucket, **100 per day**; thumbnail (50) and captions (400) share 10,000 units, so about 22 clips a day with both
+- [x] README corrected: vertical clips of 3 minutes or less become Shorts
+
+### Gotchas
+- Google rejects the automation browser on accounts.google.com consent screens ("This browser or app may not be secure"), so those clicks are Joaquim's, in his own Firefox. `ff-automation/ff.js` and `reset-ff.sh` (gitignored; they hold a copy of the browser cookies) work for console.cloud.google.com
+- The self-hosted Connect UI calls Nango Cloud unless its link carries `&apiURL=http%3A%2F%2Flocalhost%3A3003`; `connect-link.sh` adds it and opens the link in Firefox
+- Right after a write, `videos.list` can return the previous state for a few seconds; read again before concluding
 
 ## Housekeeping
-- [x] **Commit and push**: pipeline work landed in `8a960fb`; scheduler + Nango stack in `5eda312`; first uploads + fixes after that (pushed to `origin/main`)
-- [ ] Delete the unused Gemma model from the Hugging Face cache (958 MB): `unsloth/gemma-3-1b-it-bnb-4bit`
-- [ ] Delete the leftover X test downloads: `output/2131091826748665856-*/source_480p.mp4` and `source_incomplete.mp4`
+- [x] **Commit and push**: all work is on `origin/main`
+- [x] The unused Gemma model: its weights are already gone from the Hugging Face cache (a 1.2 MB stub remains)
+- [ ] Delete the leftover downloads: `output/2131091826748665856-*/source_480p.mp4` (25 MB) and `source_incomplete.mp4` (197 MB), and the partial `output/k3-*/source.f399.mp4.part` (8 MB; the complete `source.mp4` is next to it)
 - [ ] `RESUME.md` is stale (describes the Qwen3.5-2B / LFM era); delete it or replace it with a pointer to this file (it's gitignored)
 - [ ] Burn captions and/or calls to action into the clips (the original spec's goal for `clip.txt`/`clip.srt`): today only the `ffmpeg -vf subtitles=clip.srt` one-liner in the README
